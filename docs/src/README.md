@@ -4,21 +4,21 @@
 
 QAIL Zig is the active Zig implementation of the QAIL PostgreSQL stack. It shares the same AST direction as qail.rs, but keeps the runtime, protocol path, and tooling in Zig. The core driver path is Zig-native; Linux Kerberos/GSSENC support is an optional runtime integration with system libc/GSSAPI rather than a self-contained Zig Kerberos stack. Full qail.rs ecosystem parity is still incomplete outside the PostgreSQL-focused track.
 
-## Latest Updates (May 2026)
+## Latest Updates (`v0.9.0`, June 2026)
 
-- qail-zig remains on the `v0.8.3` release line; the current `main` branch carries additional post-`v0.8.3` API hardening.
+- qail-zig is on the `v0.9.0` release line, which ships the public API hardening described below.
 - The current public API is AST-native: `QailCmd`, typed `Expr` values, `PgDriver`, `PgPool`, `Pipeline`, COPY helpers, RLS helpers, and explicit URL/options connection APIs.
 - Public raw SQL inputs and nested raw escape hatches are not part of the current driver API; public runtime and transpiler paths fail closed.
 - Cursor SQL helpers, trusted/raw compatibility helpers, and data-safety raw helper modules are internal implementation details.
 - CLI parity work now includes branch management, codegen tools, migration receipt hardening, and live PostgreSQL validation for `exec`, `seed`, `pull`, and `migrate status|plan|up|down`.
-- Current repository snapshot: 56,749 tracked text lines total, including 53,426 lines of Zig across 172 tracked `.zig` files.
-- The current qail.rs reference size for parity tracking is 210,593 total tracked lines.
+- Repository snapshot at `v0.9.0`: 76,325 tracked text lines total, including 72,920 lines of Zig across 175 tracked `.zig` files.
+- The qail.rs reference size for parity tracking is 353,430 total tracked lines at `v3.1.0`.
 
 ## Repository Snapshot
 
-- Total LOC: 56,749 tracked text lines in qail-zig.
-- Zig LOC: 53,426 lines across 172 tracked `.zig` files.
-- qail.rs total LOC: 210,593 tracked lines.
+- Total LOC: 76,325 tracked text lines in qail-zig `v0.9.0`.
+- Zig LOC: 72,920 lines across 175 tracked `.zig` files.
+- qail.rs total LOC: 353,430 tracked lines at `v3.1.0`.
 
 ```text
 .

@@ -9,7 +9,7 @@
 
 > **Status: Active** — The PostgreSQL driver, pooling, TLS, COPY, CLI, hardening suites, and benchmark harness are live, tracking wire-protocol parity against qail.rs.
 >
-> **Scope:** 56,749 tracked text lines overall, including 53,426 lines of Zig across 172 tracked `.zig` files covering the wire protocol, connection pool, TLS, pipeline, COPY, AST encoder, parser, CLI, builders, benchmarks, and optional Linux GSSAPI/libc integration for Kerberos/GSSENC.
+> **Scope:** 76,325 tracked text lines overall at v0.9.0, including 72,920 lines of Zig across 175 tracked `.zig` files covering the wire protocol, connection pool, TLS, pipeline, COPY, AST encoder, parser, CLI, builders, benchmarks, and optional Linux GSSAPI/libc integration for Kerberos/GSSENC.
 >
 > **[qail.rs](https://github.com/qail-io/qail)** remains the generalized production platform; qail-zig is the dedicated Zig driver implementation, with enterprise-auth on Linux using the platform GSSAPI stack rather than a self-contained Zig Kerberos implementation.
 
@@ -22,7 +22,7 @@
 
 ## Highlights
 
-- **56,749 total LOC** — 53,426 Zig lines across 172 tracked `.zig` files, with optional Linux libc/GSSAPI integration only for Kerberos/GSSENC
+- **76,325 total LOC** — 72,920 Zig lines across 175 tracked `.zig` files, with optional Linux libc/GSSAPI integration only for Kerberos/GSSENC
 - **AST-Native Queries** — Type-safe query building, not string concatenation
 - **Codegen Parity** — 26 enums + 9 structs auto-generated from [qail.rs](https://github.com/qail-io/qail) AST
 - **Full PostgreSQL Driver** — Connection pooling, pipelining, TLS, COPY
@@ -71,7 +71,7 @@ const std = @import("std");
 const qail = @import("qail");
 
 pub fn main() !void {
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa: std.heap.DebugAllocator(.{}) = .init;
     const allocator = gpa.allocator();
 
     // Connect
@@ -84,7 +84,7 @@ pub fn main() !void {
     defer allocator.free(rows);
 
     for (rows) |row| {
-        std.debug.print("id={}, name={s}\n", .{
+        std.debug.print("id={?}, name={s}\n", .{
             row.get(i32, 0),
             row.getString(1) orelse "null",
         });
@@ -289,7 +289,7 @@ qail lint file.qail      # Lint checks
 
 | Feature | qail-zig | qail.rs |
 |---------|----------|---------|
-| Total LOC | 56,749 | 210,593 |
+| Total LOC | 76,325 (v0.9.0) | 353,430 (v3.1.0) |
 | Dependencies | 0 | 15+ crates |
 | Build Time | <2s | ~30s |
 | Binary Size | ~200KB | ~2MB |
