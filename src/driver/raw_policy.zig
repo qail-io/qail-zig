@@ -500,14 +500,16 @@ test "raw policy allows checked alter constraint payload" {
     try std.testing.expectError(error.UnsafeIdentifier, rejectPublicRuntimeCmd(&unsafe));
 }
 
-test "raw policy lets the driver run alter sequence with checked options" {
-    const options = [_]ast.Expr{Expr.col("owned_by orders.id")};
-    const cmd = QailCmd{ .kind = .alter_sequence, .table = "order_seq", .columns = &options };
-    try rejectPublicRuntimeCmd(&cmd);
+test "raw policy lets the driver run create and alter sequence with checked options" {
+    for ([_]ast.CmdKind{ .create_sequence, .alter_sequence }) |kind| {
+        const options = [_]ast.Expr{Expr.col("owned_by orders.id")};
+        const cmd = QailCmd{ .kind = kind, .table = "order_seq", .columns = &options };
+        try rejectPublicRuntimeCmd(&cmd);
 
-    const unsafe_options = [_]ast.Expr{Expr.col("cache 10; DROP TABLE users")};
-    const unsafe = QailCmd{ .kind = .alter_sequence, .table = "order_seq", .columns = &unsafe_options };
-    try std.testing.expectError(error.UnsafeIdentifier, rejectPublicRuntimeCmd(&unsafe));
+        const unsafe_options = [_]ast.Expr{Expr.col("cache 10; DROP TABLE users")};
+        const unsafe = QailCmd{ .kind = kind, .table = "order_seq", .columns = &unsafe_options };
+        try std.testing.expectError(error.UnsafeIdentifier, rejectPublicRuntimeCmd(&unsafe));
+    }
 }
 
 test "raw policy rejects raw expression nested in merge" {

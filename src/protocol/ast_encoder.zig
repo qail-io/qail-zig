@@ -676,6 +676,7 @@ pub const AstEncoder = struct {
             .create_sequence => {
                 try writer.writeAll("CREATE SEQUENCE ");
                 try writeIdentifierOrError(writer, cmd.table);
+                try writeSequenceOptions(writer, cmd.columns);
             },
             .drop_sequence => {
                 try writer.writeAll("DROP SEQUENCE IF EXISTS ");
@@ -685,10 +686,7 @@ pub const AstEncoder = struct {
                 if (cmd.columns.len == 0) return error.MissingSequenceOption;
                 try writer.writeAll("ALTER SEQUENCE ");
                 try writeIdentifierOrError(writer, cmd.table);
-                for (cmd.columns) |*col| {
-                    try writer.writeByte(' ');
-                    try writeSequenceOption(writer, col);
-                }
+                try writeSequenceOptions(writer, cmd.columns);
             },
             .create_enum => {
                 try writer.writeAll("CREATE TYPE ");
@@ -2095,6 +2093,13 @@ fn checkedEnumValuesFragment(fragment: []const u8) ?[]const u8 {
     }
 
     return if (saw_value) trimmed else null;
+}
+
+fn writeSequenceOptions(writer: anytype, columns: []const Expr) !void {
+    for (columns) |*col| {
+        try writer.writeByte(' ');
+        try writeSequenceOption(writer, col);
+    }
 }
 
 fn writeSequenceOption(writer: anytype, expr: *const Expr) !void {
@@ -4335,7 +4340,12 @@ test "ast encoder create enum from insert values" {
     try std.testing.expect(std.mem.indexOf(u8, bytes, "CREATE TYPE task_status AS ENUM") != null);
 }
 
-test "ast encoder alter sequence renders every option like qail.rs" {
+const sequence_commands = [_]struct { kind: ast.cmd.CmdKind, prefix: []const u8 }{
+    .{ .kind = .create_sequence, .prefix = "CREATE SEQUENCE s " },
+    .{ .kind = .alter_sequence, .prefix = "ALTER SEQUENCE s " },
+};
+
+test "ast encoder create and alter sequence render every option like qail.rs" {
     var encoder = AstEncoder.init(std.testing.allocator);
     defer encoder.deinit();
 
@@ -4360,14 +4370,26 @@ test "ast encoder alter sequence renders every option like qail.rs" {
         .{ .option = "no maxvalue", .sql = "NO MAXVALUE" },
         .{ .option = "NO CYCLE", .sql = "NO CYCLE" },
     };
-    for (cases) |case| {
-        const columns = [_]Expr{.{ .named = case.option }};
-        const cmd = QailCmd{ .kind = .alter_sequence, .table = "s", .columns = &columns };
-        const sql = try encoder.toSqlOwned(std.testing.allocator, &cmd);
-        defer std.testing.allocator.free(sql);
-        try std.testing.expectStringStartsWith(sql, "ALTER SEQUENCE s ");
-        try std.testing.expectEqualStrings(case.sql, sql["ALTER SEQUENCE s ".len..]);
+    for (sequence_commands) |command| {
+        for (cases) |case| {
+            const columns = [_]Expr{.{ .named = case.option }};
+            const cmd = QailCmd{ .kind = command.kind, .table = "s", .columns = &columns };
+            const sql = try encoder.toSqlOwned(std.testing.allocator, &cmd);
+            defer std.testing.allocator.free(sql);
+            try std.testing.expectStringStartsWith(sql, command.prefix);
+            try std.testing.expectEqualStrings(case.sql, sql[command.prefix.len..]);
+        }
     }
+
+    // Same command and text as the encoder test in qail.rs.
+    const order_options = [_]Expr{ .{ .named = "start 1000" }, .{ .named = "increment by -1" }, .{ .named = "owned_by public.orders.id" } };
+    const create = QailCmd{ .kind = .create_sequence, .table = "order_seq", .columns = &order_options };
+    try encoder.encodeQuery(&create);
+    try std.testing.expect(std.mem.indexOf(
+        u8,
+        encoder.getWritten(),
+        "CREATE SEQUENCE order_seq START WITH 1000 INCREMENT BY -1 OWNED BY public.orders.id\x00",
+    ) != null);
 
     const several = [_]Expr{ .{ .named = "increment by 5" }, .{ .named = "cache 20" }, .{ .named = "owned_by orders.id" } };
     const cmd = QailCmd{ .kind = .alter_sequence, .table = "public.order_seq", .columns = &several };
@@ -4379,12 +4401,17 @@ test "ast encoder alter sequence renders every option like qail.rs" {
     ) != null);
 }
 
-test "ast encoder alter sequence fails closed" {
+test "ast encoder create and alter sequence fail closed" {
     var encoder = AstEncoder.init(std.testing.allocator);
     defer encoder.deinit();
 
     const bare = QailCmd{ .kind = .alter_sequence, .table = "s" };
     try std.testing.expectError(error.MissingSequenceOption, encoder.toSqlOwned(std.testing.allocator, &bare));
+
+    const bare_create = QailCmd{ .kind = .create_sequence, .table = "s" };
+    const bare_sql = try encoder.toSqlOwned(std.testing.allocator, &bare_create);
+    defer std.testing.allocator.free(bare_sql);
+    try std.testing.expectEqualStrings("CREATE SEQUENCE s", bare_sql);
 
     const refused = [_][]const u8{
         "",
@@ -4415,25 +4442,27 @@ test "ast encoder alter sequence fails closed" {
         "owned by db public orders id",
         "owned by db public orders id extra",
     };
-    for (refused) |option| {
-        const columns = [_]Expr{ .{ .named = "cycle" }, .{ .named = option } };
-        const cmd = QailCmd{ .kind = .alter_sequence, .table = "s", .columns = &columns };
-        if (encoder.toSqlOwned(std.testing.allocator, &cmd)) |sql| {
-            defer std.testing.allocator.free(sql);
-            std.debug.print("accepted \"{s}\" as {s}\n", .{ option, sql });
-            return error.TestExpectedError;
-        } else |err| {
-            try std.testing.expectEqual(error.InvalidSequenceOption, err);
+    for (sequence_commands) |command| {
+        for (refused) |option| {
+            const columns = [_]Expr{ .{ .named = "cycle" }, .{ .named = option } };
+            const cmd = QailCmd{ .kind = command.kind, .table = "s", .columns = &columns };
+            if (encoder.toSqlOwned(std.testing.allocator, &cmd)) |sql| {
+                defer std.testing.allocator.free(sql);
+                std.debug.print("accepted \"{s}\" as {s}\n", .{ option, sql });
+                return error.TestExpectedError;
+            } else |err| {
+                try std.testing.expectEqual(error.InvalidSequenceOption, err);
+            }
         }
+
+        const nul = [_]Expr{.{ .named = "owned_by t.i\x00d" }};
+        const nul_cmd = QailCmd{ .kind = command.kind, .table = "s", .columns = &nul };
+        try std.testing.expectError(error.InvalidIdentifier, encoder.toSqlOwned(std.testing.allocator, &nul_cmd));
+
+        const not_named = [_]Expr{Expr.int(1)};
+        const not_named_cmd = QailCmd{ .kind = command.kind, .table = "s", .columns = &not_named };
+        try std.testing.expectError(error.InvalidSequenceOption, encoder.toSqlOwned(std.testing.allocator, &not_named_cmd));
     }
-
-    const nul = [_]Expr{.{ .named = "owned_by t.i\x00d" }};
-    const nul_cmd = QailCmd{ .kind = .alter_sequence, .table = "s", .columns = &nul };
-    try std.testing.expectError(error.InvalidIdentifier, encoder.toSqlOwned(std.testing.allocator, &nul_cmd));
-
-    const not_named = [_]Expr{Expr.int(1)};
-    const not_named_cmd = QailCmd{ .kind = .alter_sequence, .table = "s", .columns = &not_named };
-    try std.testing.expectError(error.InvalidSequenceOption, encoder.toSqlOwned(std.testing.allocator, &not_named_cmd));
 }
 
 test "ast encoder comment targets are sanitized" {

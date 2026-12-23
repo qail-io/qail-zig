@@ -12,6 +12,10 @@ This changelog tracks qail-zig releases separately from qail.rs.
 
 - Generated AST reference files refreshed from qail.rs 3.1.0.
 
+### Fixed
+
+- `create_sequence` writes the options in `columns` (`START WITH`, `INCREMENT BY`, `CACHE`, `OWNED BY` and the rest), as qail.rs does. The wire encoder left them out, so the driver ran one-word options such as `cycle` without applying them and refused the longer ones as unsafe identifiers. An option outside the grammar is refused.
+
 ## v0.9.0 — 2026-06-22
 
 ### Breaking

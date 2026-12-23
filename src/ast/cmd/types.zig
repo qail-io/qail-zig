@@ -63,7 +63,7 @@ pub const CmdKind = enum {
     drop_extension, // DROP EXTENSION
 
     // Sequence operations
-    create_sequence, // CREATE SEQUENCE
+    create_sequence, // CREATE SEQUENCE (options in `columns`, e.g. `start 1000`)
     drop_sequence, // DROP SEQUENCE
     alter_sequence, // ALTER SEQUENCE (options in `columns`, e.g. `owned_by table.column`)
 

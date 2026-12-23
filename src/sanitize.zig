@@ -802,7 +802,7 @@ pub fn validateCmd(cmd: *const QailCmd) ?SanitizeError {
                 }
             }
         },
-        .alter_sequence => {
+        .create_sequence, .alter_sequence => {
             for (cmd.columns) |*col| {
                 if (checkSequenceOption(col)) |err| return err;
             }
