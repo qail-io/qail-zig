@@ -4,7 +4,13 @@ This changelog tracks qail-zig releases separately from qail.rs.
 
 ## Unreleased
 
-No changes yet.
+### Added
+
+- `alter_sequence` command kind (`ALTER SEQUENCE`), matching `Action::AlterSequence` in qail.rs. Options go in `columns` and are checked before anything is written; a command without options is refused.
+
+### Changed
+
+- Generated AST reference files refreshed from qail.rs 3.1.0.
 
 ## v0.9.0 — 2026-06-22
 

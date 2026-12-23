@@ -65,6 +65,7 @@ pub const CmdKind = enum {
     // Sequence operations
     create_sequence, // CREATE SEQUENCE
     drop_sequence, // DROP SEQUENCE
+    alter_sequence, // ALTER SEQUENCE (options in `columns`, e.g. `owned_by table.column`)
 
     // Enum type operations
     create_enum, // CREATE TYPE ... AS ENUM

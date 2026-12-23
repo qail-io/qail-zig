@@ -235,6 +235,28 @@ test "sanitize: comment targets are guarded" {
     try std.testing.expectEqualStrings("comment.text", text_err.field);
 }
 
+test "sanitize: alter sequence options follow the grammar" {
+    const good = [_]Expr{ Expr.col("increment by 5"), Expr.col("no cycle"), Expr.col("OWNED BY public.orders.id") };
+    const good_cmd = QailCmd{ .kind = .alter_sequence, .table = "order_seq", .columns = &good };
+    try std.testing.expect(validateCmd(&good_cmd) == null);
+
+    const injected = [_]Expr{Expr.col("cache 10; DROP TABLE users")};
+    const injected_cmd = QailCmd{ .kind = .alter_sequence, .table = "order_seq", .columns = &injected };
+    try std.testing.expectEqualStrings("sequence.option", validateCmd(&injected_cmd).?.field);
+
+    const bad_owner = [_]Expr{Expr.col("owned_by orders.id;--")};
+    const bad_owner_cmd = QailCmd{ .kind = .alter_sequence, .table = "order_seq", .columns = &bad_owner };
+    try std.testing.expectEqualStrings("sequence.owned_by", validateCmd(&bad_owner_cmd).?.field);
+
+    const not_named = [_]Expr{Expr.int(1)};
+    const not_named_cmd = QailCmd{ .kind = .alter_sequence, .table = "order_seq", .columns = &not_named };
+    try std.testing.expectEqualStrings("sequence.option", validateCmd(&not_named_cmd).?.field);
+
+    // The grammar is accepted for this action only.
+    const elsewhere = QailCmd.get("orders").select(&good);
+    try std.testing.expectEqualStrings("columns", validateCmd(&elsewhere).?.field);
+}
+
 test "sanitize: raw default payload rejected" {
     var cmd = QailCmd{
         .kind = .alter_set_default,

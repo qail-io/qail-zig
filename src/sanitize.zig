@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const ast = @import("ast/mod.zig");
+const sequence_option = @import("ast/sequence_option.zig");
 
 const QailCmd = ast.QailCmd;
 const Expr = ast.Expr;
@@ -93,8 +94,31 @@ fn insertTargetError(value: []const u8) SanitizeError {
     };
 }
 
+fn sequenceOptionError(value: []const u8) SanitizeError {
+    return .{
+        .field = "sequence.option",
+        .value = shortValue(value),
+        .reason = "sequence options must be named and match the PostgreSQL option grammar",
+    };
+}
+
 fn checkIdent(field: []const u8, value: []const u8) ?SanitizeError {
     if (!isSafeIdent(value)) return identError(field, value);
+    return null;
+}
+
+fn checkSequenceOption(expr: *const Expr) ?SanitizeError {
+    const text = switch (expr.*) {
+        .named => |name| name,
+        else => return sequenceOptionError(""),
+    };
+    const option = sequence_option.parse(text) orelse return sequenceOptionError(text);
+    switch (option) {
+        .owned_by => |*column| for (column.slice()) |part| {
+            if (checkIdent("sequence.owned_by", part)) |err| return err;
+        },
+        else => {},
+    }
     return null;
 }
 
@@ -776,6 +800,11 @@ pub fn validateCmd(cmd: *const QailCmd) ?SanitizeError {
                     },
                     else => return insertTargetError(""),
                 }
+            }
+        },
+        .alter_sequence => {
+            for (cmd.columns) |*col| {
+                if (checkSequenceOption(col)) |err| return err;
             }
         },
         else => {

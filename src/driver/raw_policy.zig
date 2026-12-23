@@ -500,6 +500,16 @@ test "raw policy allows checked alter constraint payload" {
     try std.testing.expectError(error.UnsafeIdentifier, rejectPublicRuntimeCmd(&unsafe));
 }
 
+test "raw policy lets the driver run alter sequence with checked options" {
+    const options = [_]ast.Expr{Expr.col("owned_by orders.id")};
+    const cmd = QailCmd{ .kind = .alter_sequence, .table = "order_seq", .columns = &options };
+    try rejectPublicRuntimeCmd(&cmd);
+
+    const unsafe_options = [_]ast.Expr{Expr.col("cache 10; DROP TABLE users")};
+    const unsafe = QailCmd{ .kind = .alter_sequence, .table = "order_seq", .columns = &unsafe_options };
+    try std.testing.expectError(error.UnsafeIdentifier, rejectPublicRuntimeCmd(&unsafe));
+}
+
 test "raw policy rejects raw expression nested in merge" {
     const on = [_]ast.Condition{.{
         .left = Expr.col("users.id"),

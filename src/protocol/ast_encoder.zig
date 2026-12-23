@@ -9,6 +9,7 @@ const ast = struct {
     pub const cmd = @import("../ast/cmd.zig");
     pub const expr = @import("../ast/expr.zig");
     pub const raw_cmd = @import("../ast/raw_cmd.zig");
+    pub const sequence_option = @import("../ast/sequence_option.zig");
     pub const trusted_policy_sql = @import("../ast/trusted_policy_sql.zig");
     pub const values = @import("../ast/values.zig");
     pub const operators = @import("../ast/operators.zig");
@@ -679,6 +680,15 @@ pub const AstEncoder = struct {
             .drop_sequence => {
                 try writer.writeAll("DROP SEQUENCE IF EXISTS ");
                 try writeIdentifierOrError(writer, cmd.table);
+            },
+            .alter_sequence => {
+                if (cmd.columns.len == 0) return error.MissingSequenceOption;
+                try writer.writeAll("ALTER SEQUENCE ");
+                try writeIdentifierOrError(writer, cmd.table);
+                for (cmd.columns) |*col| {
+                    try writer.writeByte(' ');
+                    try writeSequenceOption(writer, col);
+                }
             },
             .create_enum => {
                 try writer.writeAll("CREATE TYPE ");
@@ -2085,6 +2095,34 @@ fn checkedEnumValuesFragment(fragment: []const u8) ?[]const u8 {
     }
 
     return if (saw_value) trimmed else null;
+}
+
+fn writeSequenceOption(writer: anytype, expr: *const Expr) !void {
+    const text = switch (expr.*) {
+        .named => |name| name,
+        else => return error.InvalidSequenceOption,
+    };
+    const option = ast.sequence_option.parse(text) orelse return error.InvalidSequenceOption;
+    switch (option) {
+        .data_type => |sql_type| try writer.print("AS {s}", .{sql_type}),
+        .start => |n| try writer.print("START WITH {d}", .{n}),
+        .increment => |n| try writer.print("INCREMENT BY {d}", .{n}),
+        .min_value => |n| try writer.print("MINVALUE {d}", .{n}),
+        .max_value => |n| try writer.print("MAXVALUE {d}", .{n}),
+        .cache => |n| try writer.print("CACHE {d}", .{n}),
+        .cycle => try writer.writeAll("CYCLE"),
+        .no_min_value => try writer.writeAll("NO MINVALUE"),
+        .no_max_value => try writer.writeAll("NO MAXVALUE"),
+        .no_cycle => try writer.writeAll("NO CYCLE"),
+        .owned_by_none => try writer.writeAll("OWNED BY NONE"),
+        .owned_by => |*column| {
+            try writer.writeAll("OWNED BY ");
+            for (column.slice(), 0..) |part, i| {
+                if (i > 0) try writer.writeByte('.');
+                try writeSingleIdentifierOrError(writer, part);
+            }
+        },
+    }
 }
 
 fn checkedTableLockMode(mode: []const u8) ?[]const u8 {
@@ -4295,6 +4333,107 @@ test "ast encoder create enum from insert values" {
     try encoder.encodeQuery(&cmd);
     const bytes = encoder.getWritten();
     try std.testing.expect(std.mem.indexOf(u8, bytes, "CREATE TYPE task_status AS ENUM") != null);
+}
+
+test "ast encoder alter sequence renders every option like qail.rs" {
+    var encoder = AstEncoder.init(std.testing.allocator);
+    defer encoder.deinit();
+
+    const cases = [_]struct { option: []const u8, sql: []const u8 }{
+        .{ .option = "OWNED BY t.seq_val", .sql = "OWNED BY t.seq_val" },
+        .{ .option = "owned_by public.orders.id", .sql = "OWNED BY public.orders.id" },
+        .{ .option = "owned by public orders id", .sql = "OWNED BY public.orders.id" },
+        .{ .option = "owned_by none", .sql = "OWNED BY NONE" },
+        .{ .option = "owned_by order-items.id", .sql = "OWNED BY \"order-items\".id" },
+        .{ .option = "as int8", .sql = "AS BIGINT" },
+        .{ .option = "AS integer", .sql = "AS INTEGER" },
+        .{ .option = "as smallint", .sql = "AS SMALLINT" },
+        .{ .option = "start 1000", .sql = "START WITH 1000" },
+        .{ .option = "start with 1000", .sql = "START WITH 1000" },
+        .{ .option = "increment by -1", .sql = "INCREMENT BY -1" },
+        .{ .option = "increment +5", .sql = "INCREMENT BY 5" },
+        .{ .option = "minvalue -9223372036854775808", .sql = "MINVALUE -9223372036854775808" },
+        .{ .option = "maxvalue 9223372036854775807", .sql = "MAXVALUE 9223372036854775807" },
+        .{ .option = "cache 10", .sql = "CACHE 10" },
+        .{ .option = " \tcycle\n", .sql = "CYCLE" },
+        .{ .option = "no minvalue", .sql = "NO MINVALUE" },
+        .{ .option = "no maxvalue", .sql = "NO MAXVALUE" },
+        .{ .option = "NO CYCLE", .sql = "NO CYCLE" },
+    };
+    for (cases) |case| {
+        const columns = [_]Expr{.{ .named = case.option }};
+        const cmd = QailCmd{ .kind = .alter_sequence, .table = "s", .columns = &columns };
+        const sql = try encoder.toSqlOwned(std.testing.allocator, &cmd);
+        defer std.testing.allocator.free(sql);
+        try std.testing.expectStringStartsWith(sql, "ALTER SEQUENCE s ");
+        try std.testing.expectEqualStrings(case.sql, sql["ALTER SEQUENCE s ".len..]);
+    }
+
+    const several = [_]Expr{ .{ .named = "increment by 5" }, .{ .named = "cache 20" }, .{ .named = "owned_by orders.id" } };
+    const cmd = QailCmd{ .kind = .alter_sequence, .table = "public.order_seq", .columns = &several };
+    try encoder.encodeQuery(&cmd);
+    try std.testing.expect(std.mem.indexOf(
+        u8,
+        encoder.getWritten(),
+        "ALTER SEQUENCE public.order_seq INCREMENT BY 5 CACHE 20 OWNED BY orders.id\x00",
+    ) != null);
+}
+
+test "ast encoder alter sequence fails closed" {
+    var encoder = AstEncoder.init(std.testing.allocator);
+    defer encoder.deinit();
+
+    const bare = QailCmd{ .kind = .alter_sequence, .table = "s" };
+    try std.testing.expectError(error.MissingSequenceOption, encoder.toSqlOwned(std.testing.allocator, &bare));
+
+    const refused = [_][]const u8{
+        "",
+        "   ",
+        "restart",
+        "cache 10; DROP TABLE users",
+        "cache ten",
+        "cache 1_000",
+        "cache by 10",
+        "start with",
+        "start by 5",
+        "increment with 5",
+        "minvalue 9223372036854775808",
+        "as text",
+        "as",
+        "cycle now",
+        "no",
+        "no cache",
+        "no cycle now",
+        "owned",
+        "owned to t.id",
+        "owned_by",
+        "owned by",
+        "owned_by id",
+        "owned_by t.",
+        "owned_by .id",
+        "owned_by db.public.orders.id",
+        "owned by db public orders id",
+        "owned by db public orders id extra",
+    };
+    for (refused) |option| {
+        const columns = [_]Expr{ .{ .named = "cycle" }, .{ .named = option } };
+        const cmd = QailCmd{ .kind = .alter_sequence, .table = "s", .columns = &columns };
+        if (encoder.toSqlOwned(std.testing.allocator, &cmd)) |sql| {
+            defer std.testing.allocator.free(sql);
+            std.debug.print("accepted \"{s}\" as {s}\n", .{ option, sql });
+            return error.TestExpectedError;
+        } else |err| {
+            try std.testing.expectEqual(error.InvalidSequenceOption, err);
+        }
+    }
+
+    const nul = [_]Expr{.{ .named = "owned_by t.i\x00d" }};
+    const nul_cmd = QailCmd{ .kind = .alter_sequence, .table = "s", .columns = &nul };
+    try std.testing.expectError(error.InvalidIdentifier, encoder.toSqlOwned(std.testing.allocator, &nul_cmd));
+
+    const not_named = [_]Expr{Expr.int(1)};
+    const not_named_cmd = QailCmd{ .kind = .alter_sequence, .table = "s", .columns = &not_named };
+    try std.testing.expectError(error.InvalidSequenceOption, encoder.toSqlOwned(std.testing.allocator, &not_named_cmd));
 }
 
 test "ast encoder comment targets are sanitized" {
