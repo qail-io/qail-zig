@@ -1,3 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 511 488">
-  <image href="/qail-icon.png" width="511" height="488" preserveAspectRatio="xMidYMid meet" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -17 282 282" fill="none">
+  <circle cx="123" cy="123" r="95" stroke="#033efe" stroke-width="55"/>
+  <path d="M124 160 198 247" stroke="#fff" stroke-width="12"/>
+  <path d="M128 161h72l70 86h-70z" fill="#033efe"/>
 </svg>
