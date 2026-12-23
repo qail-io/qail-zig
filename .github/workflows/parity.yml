@@ -19,6 +19,9 @@ jobs:
         with:
           version: 0.16.0
 
+      - name: Install the package into an empty project
+        run: ./scripts/check_package_install.sh
+
       - name: Checkout qail.rs reference
         uses: actions/checkout@v4
         with:

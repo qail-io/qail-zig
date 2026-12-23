@@ -2,7 +2,15 @@
 
 QAIL Zig now tracks its own release notes separately from qail.rs.
 
-## Current Highlights (`v0.9.0`, `2026-06-22`)
+## Current Highlights (`v0.9.1`, `2026-12-24`)
+
+- **Install fix:** projects can add qail-zig with `zig fetch --save` on Zig 0.16. The package listed pg.zig, whose build script does not compile there; qail-zig now has no package dependencies.
+- The quick starts compile on Zig 0.16.
+- `create_sequence` writes its options, such as `start 1000`, instead of dropping or refusing them.
+- `alter_sequence` writes `ALTER SEQUENCE`; its options are checked before anything is written.
+- `OnConflict.where_conditions` adds a `WHERE` to `DO UPDATE SET`.
+
+## `v0.9.0` Highlights (`2026-06-22`)
 
 - **Breaking:** public raw SQL inputs, cursor SQL helpers, trusted/raw compatibility helpers, and data-safety raw helpers are hidden from the public API.
 - **Breaking:** public driver execution and public transpilation fail closed for raw commands and nested raw escape hatches.

@@ -15,6 +15,7 @@ allowlist=(
   "src/ast/cmd/types.zig|AST enum SQL labels"
   "src/ast/expr.zig|AST action SQL labels"
   "src/ast/operators.zig|AST operator SQL labels"
+  "src/ast/sequence_option.zig|sequence option keywords matched on input, no SQL is written here"
   "src/ast/raw_cmd.zig|private raw-command compatibility wrapper"
   "src/ast/trusted_nested_query.zig|private trusted nested-query compatibility wrapper"
   "src/ast/trusted_policy_sql.zig|private trusted policy compatibility wrapper"

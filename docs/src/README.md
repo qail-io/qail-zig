@@ -4,9 +4,9 @@
 
 QAIL Zig is the active Zig implementation of the QAIL PostgreSQL stack. It shares the same AST direction as qail.rs, but keeps the runtime, protocol path, and tooling in Zig. The core driver path is Zig-native; Linux Kerberos/GSSENC support is an optional runtime integration with system libc/GSSAPI rather than a self-contained Zig Kerberos stack. Full qail.rs ecosystem parity is still incomplete outside the PostgreSQL-focused track.
 
-## Latest Updates (`v0.9.0`, June 2026)
+## Latest Updates (`v0.9.1`, December 2026)
 
-- qail-zig is on the `v0.9.0` release line, which ships the public API hardening described below.
+- qail-zig is on the `v0.9` release line, which ships the public API hardening described below. `v0.9.1` fixes installing the package with `zig fetch --save` on Zig 0.16.
 - The current public API is AST-native: `QailCmd`, typed `Expr` values, `PgDriver`, `PgPool`, `Pipeline`, COPY helpers, RLS helpers, and explicit URL/options connection APIs.
 - Public raw SQL inputs and nested raw escape hatches are not part of the current driver API; public runtime and transpiler paths fail closed.
 - Cursor SQL helpers, trusted/raw compatibility helpers, and data-safety raw helper modules are internal implementation details.

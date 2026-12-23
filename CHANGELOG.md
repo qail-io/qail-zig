@@ -4,17 +4,25 @@ This changelog tracks qail-zig releases separately from qail.rs.
 
 ## Unreleased
 
+No changes yet.
+
+## v0.9.1 — 2026-12-24
+
+### Fixed
+
+- Projects can install qail-zig with `zig fetch --save` on Zig 0.16. `build.zig.zon` listed pg.zig, which only the disabled `pgzig-bench` step needs; its build script does not compile on Zig 0.16, so `zig build` failed in every project depending on v0.8.3 or v0.9.0. qail-zig now has no package dependencies.
+- The quick starts in the README and the docs compile on Zig 0.16: `std.heap.GeneralPurposeAllocator` is gone there, so they use `std.heap.DebugAllocator`.
+- `create_sequence` writes the options in `columns` (`START WITH`, `INCREMENT BY`, `CACHE`, `OWNED BY` and the rest), as qail.rs does. The wire encoder left them out, so the driver ran one-word options such as `cycle` without applying them and refused the longer ones as unsafe identifiers. An option outside the grammar is refused.
+
 ### Added
 
 - `alter_sequence` command kind (`ALTER SEQUENCE`), matching `Action::AlterSequence` in qail.rs. Options go in `columns` and are checked before anything is written; a command without options is refused.
+- `OnConflict.where_conditions`: AND-joined conditions on the existing row, written as `DO UPDATE SET ... WHERE ...` by the transpiler and the wire encoder. Ignored for `do_nothing`.
+- `scripts/check_package_install.sh` installs the package into an empty project and builds both quick starts against it; CI runs it on every push.
 
 ### Changed
 
 - Generated AST reference files refreshed from qail.rs 3.1.0.
-
-### Fixed
-
-- `create_sequence` writes the options in `columns` (`START WITH`, `INCREMENT BY`, `CACHE`, `OWNED BY` and the rest), as qail.rs does. The wire encoder left them out, so the driver ran one-word options such as `cycle` without applying them and refused the longer ones as unsafe identifiers. An option outside the grammar is refused.
 
 ## v0.9.0 — 2026-06-22
 

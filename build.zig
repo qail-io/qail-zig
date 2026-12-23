@@ -175,7 +175,7 @@ pub fn build(b: *std.Build) void {
     // ==================== pg.zig Comparison Benchmark ====================
     const pgzig_compare_step = b.step("pgzig-bench", "Run qail-zig vs pg.zig benchmark");
     const fail = b.addFail(
-        "pgzig-bench is temporarily disabled on Zig 0.16 until the pg.zig dependency build script is updated.",
+        "pgzig-bench is disabled: it needs pg.zig, which is not in build.zig.zon because its build script broke every project installing qail-zig on Zig 0.16.",
     );
     pgzig_compare_step.dependOn(&fail.step);
 
