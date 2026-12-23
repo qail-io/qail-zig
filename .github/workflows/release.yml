@@ -14,10 +14,15 @@ jobs:
         include:
           - os: ubuntu-latest
             target: x86_64-linux
+          # Both Mac jobs run on Apple Silicon machines, so the build has to name its target.
           - os: macos-latest
             target: x86_64-macos
+            build_args: -Dtarget=x86_64-macos
+            mac_chip: x86_64
           - os: macos-latest
             target: aarch64-macos
+            build_args: -Dtarget=aarch64-macos
+            mac_chip: arm64
           - os: windows-latest
             target: x86_64-windows
 
@@ -33,7 +38,18 @@ jobs:
           version: 0.16.0
 
       - name: Build Library
-        run: zig build -Doptimize=ReleaseFast
+        run: zig build ${{ matrix.build_args }} -Doptimize=ReleaseFast
+
+      - name: Check the chip of the Mac programs
+        if: runner.os == 'macOS'
+        run: |
+          for program in zig-out/bin/*; do
+            chip="$(lipo -archs "$program")"
+            if [ "$chip" != "${{ matrix.mac_chip }}" ]; then
+              echo "$program is built for $chip, expected ${{ matrix.mac_chip }}"
+              exit 1
+            fi
+          done
 
       - name: Run Tests
         timeout-minutes: 20

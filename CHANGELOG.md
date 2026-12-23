@@ -4,7 +4,9 @@ This changelog tracks qail-zig releases separately from qail.rs.
 
 ## Unreleased
 
-No changes yet.
+### Fixed
+
+- The `x86_64-macos` download contains Intel programs. The release job did not name a target, so both Mac downloads were built for Apple Silicon. Both now also run on macOS 13 and later instead of requiring the build machine's version.
 
 ## v0.9.1 — 2026-12-24
 
